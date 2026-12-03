@@ -119,6 +119,9 @@ public class SupervisionOrchestratorService
                 "Foundry:ApiKey is not supported by Azure.AI.Projects 2.x. Configure Microsoft Entra ID authentication instead.");
         }
 
+        var fastDeployment = _config["Foundry:FastDeployment"] ?? "gpt-4.1-mini";
+        var reasoningDeployment =_config["Foundry:ReasoningDeployment"] ?? "gpt-4.1";
+
         AIProjectClient foundryClient = new(new Uri(endpointStr), new DefaultAzureCredential());
 
         // AGENT 1: Supervision & Governance Sentinel (L4 Supervisor)

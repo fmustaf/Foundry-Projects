@@ -13,6 +13,11 @@
             <div class="header-eyebrow"><span class="status-pulse" aria-hidden="true"></span> SUPERVISION COMMAND CENTER</div>
             <h1>Wealth Management AI <br class="header-break" /> Supervision Command Center</h1>
             <p>Microsoft Foundry &bull; .NET Agent Framework &bull; Zero Agent Approval Authority</p>
+            <div class="hero-highlights" aria-label="Platform principles">
+                <span><i class="hero-dot hero-dot-live" aria-hidden="true"></i> Human-led approvals</span>
+                <span><i class="hero-dot hero-dot-audit" aria-hidden="true"></i> Immutable audit trail</span>
+                <span><i class="hero-dot hero-dot-ai" aria-hidden="true"></i> AI-assisted supervision</span>
+            </div>
         </div>
 
         <div class="header-controls d-flex flex-wrap align-items-center gap-3">
@@ -44,62 +49,62 @@
         </div>
     </header>
 
-    <div class="row g-3 mb-4 metrics-row">
+    <section class="row g-3 mb-4 metrics-row" aria-label="Supervision overview">
         <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card metric-card metric-coverage border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small fw-bold text-uppercase">Supervision Coverage</div>
+                    <div class="metric-label text-muted small fw-bold text-uppercase">Supervision Coverage</div>
                     <div class="fs-3 fw-bold text-primary">100% <span class="fs-6 text-success">(up from 3%)</span></div>
                     <div class="small text-muted">@Orchestrator.TotalMessagesProcessed.ToString("N0") communications inspected</div>
                 </div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card metric-card metric-precision border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small fw-bold text-uppercase">False-Positive Reduction</div>
+                    <div class="metric-label text-muted small fw-bold text-uppercase">False-Positive Reduction</div>
                     <div class="fs-3 fw-bold text-success">-72% <span class="fs-6 text-muted">(Target: -70%)</span></div>
                     <div class="small text-muted">~$12M/yr principal capacity reclaimed</div>
                 </div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card metric-card metric-queue border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small fw-bold text-uppercase">Principal HITL Queue</div>
+                    <div class="metric-label text-muted small fw-bold text-uppercase">Principal HITL Queue</div>
                     <div class="fs-3 fw-bold text-warning">@Orchestrator.PrincipalQueue.Count(x => x.DecisionState == "PENDING_PRINCIPAL") Pending</div>
                     <div class="small text-muted">0 unapproved retail messages leaked</div>
                 </div>
             </div>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card metric-card metric-vault border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="text-muted small fw-bold text-uppercase">SEC 17a-4 WORM Vault</div>
+                    <div class="metric-label text-muted small fw-bold text-uppercase">SEC 17a-4 WORM Vault</div>
                     <div class="fs-3 fw-bold text-dark">@Orchestrator.WormAuditVault.Count Records</div>
                     <div class="small text-muted">Blended cost: $0.0041 / message</div>
                 </div>
             </div>
         </div>
-    </div>
+    </section>
 
     <ul class="nav nav-pills dashboard-nav mb-3 gap-2" aria-label="Supervision views">
         <li class="nav-item">
             <button class="nav-link @(activeTab == "advisor" ? "active" : "bg-white text-dark border")"
-                    aria-current="@(activeTab == "advisor" ? "page" : null)" @onclick='() => activeTab = "advisor"'>
+                    aria-pressed="@(activeTab == "advisor")" aria-current="@(activeTab == "advisor" ? "page" : null)" @onclick='() => activeTab = "advisor"'>
                 1. Advisor &amp; Copilot Studio Simulator
             </button>
         </li>
         <li class="nav-item">
             <button class="nav-link @(activeTab == "principal" ? "active" : "bg-white text-dark border")"
-                    aria-current="@(activeTab == "principal" ? "page" : null)" @onclick='() => activeTab = "principal"'>
+                    aria-pressed="@(activeTab == "principal")" aria-current="@(activeTab == "principal" ? "page" : null)" @onclick='() => activeTab = "principal"'>
                 2. Principal Teams Queue (HITL)
                 <span class="badge bg-danger ms-1">@Orchestrator.PrincipalQueue.Count(x => x.DecisionState == "PENDING_PRINCIPAL")</span>
             </button>
         </li>
         <li class="nav-item">
             <button class="nav-link @(activeTab == "audit" ? "active" : "bg-white text-dark border")"
-                    aria-current="@(activeTab == "audit" ? "page" : null)" @onclick='() => activeTab = "audit"'>
+                    aria-pressed="@(activeTab == "audit")" aria-current="@(activeTab == "audit" ? "page" : null)" @onclick='() => activeTab = "audit"'>
                 3. SEC 17a-4 Examiner Audit Vault (@Orchestrator.WormAuditVault.Count)
             </button>
         </li>
