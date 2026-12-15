@@ -1,3 +1,4 @@
+// Author: Faisal Mustafa
 targetScope = 'resourceGroup'
 
 @description('Azure region for the resources. Both models must be available with sufficient quota in this region.')

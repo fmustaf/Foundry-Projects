@@ -1,13 +1,19 @@
 # Agentic Supervision for Wealth Management Communications
 **Microsoft Foundry • .NET Agent Framework • Blazor Server Command Center**
 
+### Author: Faisal Mustafa
+
 > **Demo only:** The principal queue and audit vault are in-memory collections. Their contents can disappear when the app restarts or scales, and the demo does not configure immutable WORM storage or Purview eDiscovery holds. Do not use real client information or rely on this demo for regulatory compliance.
 
 > **Core Compliance Invariant:** **Zero Agent Approval Authority** — AI agents classify, score regulatory risk, enforce Data Loss Prevention (DLP), route drafts, and compile immutable records, while **Registered Principals retain 100% of approval authority** in accordance with FINRA Rules 2210 and 3110, FINRA Regulatory Notice 24-09, and SEC Rule 17a-4.
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffmustaf%2FFoundry-Projects%2Fmain%2Fsrc%2FWealthSupervisionDemo%2Finfra%2Fazuredeploy.json)
+<p align="center">
+  <a href="https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffmustaf%2FFoundry-Projects%2Fmain%2Fsrc%2FWealthSupervisionDemo%2Finfra%2Fazuredeploy.json"><img src="https://aka.ms/deploytoazurebutton" alt="Deploy to Azure"></a>
+</p>
 
-[Azure deployment instructions](#deploy-the-demo-to-azure)
+<p align="center">
+  <a href="#deploy-the-demo-to-azure">Azure deployment instructions</a>
+</p>
 
 ---
 
@@ -18,7 +24,7 @@
 4. [Prerequisites & Local Environment Setup](#4-prerequisites--local-environment-setup)
 5. [Step-by-Step Blazor Application Setup](#5-step-by-step-blazor-application-setup)
 6. [Configuring Live Microsoft Foundry vs. Offline Demo Mode](#6-configuring-live-microsoft-foundry-vs-offline-demo-mode)
-7. [Panel Presentation Demo Walkthrough (Under 2 Minutes)](#7-panel-presentation-demo-walkthrough-under-2-minutes)
+7. [Panel Presentation Demo Walkthrough](#7-panel-presentation-demo-walkthrough)
 8. [Code-to-Architecture Traceability Matrix](#8-code-to-architecture-traceability-matrix)
 
 ---
@@ -251,7 +257,7 @@ The top header also includes a **Strict WSP Mode** switch (`RequirePreSendPrinci
 
 ---
 
-## 7. Panel Presentation Demo Walkthrough (Under 2 Minutes)
+## 7. Panel Presentation Demo Walkthrough
 
 Follow this four-step sequence during your live Capstone panel demonstration:
 
