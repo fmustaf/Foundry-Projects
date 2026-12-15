@@ -1,0 +1,6 @@
+@{
+    ViewData["Title"] = "Secure";
+}
+<h1>Secure Page</h1>
+<p>This page is protected with <code>[Authorize]</code>.</p>
+<p>Welcome, <strong>@User.Identity?.Name</strong>.</p>

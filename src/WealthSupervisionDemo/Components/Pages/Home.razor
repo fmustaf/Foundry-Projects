@@ -1,8 +1,12 @@
 @page "/"
 @rendermode InteractiveServer
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.VisualBasic.FileIO
+@using System.Text.Json
 @using WealthSupervisionDemo.Models
 @using WealthSupervisionDemo.Services
 @inject SupervisionOrchestratorService Orchestrator
+@inject IWebHostEnvironment HostEnvironment
 
 <PageTitle>Agentic Supervision Command Center — FINRA / SEC 17a-4</PageTitle>
 
@@ -106,6 +110,12 @@
             <button class="nav-link @(activeTab == "audit" ? "active" : "bg-white text-dark border")"
                     aria-pressed="@(activeTab == "audit")" aria-current="@(activeTab == "audit" ? "page" : null)" @onclick='() => activeTab = "audit"'>
                 3. SEC 17a-4 Examiner Audit Vault (@Orchestrator.WormAuditVault.Count)
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link @(activeTab == "bulk" ? "active" : "bg-white text-dark border")"
+                    aria-pressed="@(activeTab == "bulk")" aria-current="@(activeTab == "bulk" ? "page" : null)" @onclick='() => activeTab = "bulk"'>
+                4. Run In Bulk Simulator
             </button>
         </li>
     </ul>
@@ -258,6 +268,142 @@
         </div>
     }
 
+    @if (activeTab == "bulk")
+    {
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="card workspace-card composer-card border-0 shadow-sm h-100">
+                    <div class="card-header workspace-header bg-white">
+                        <span class="workspace-icon" aria-hidden="true">&#8645;</span>
+                        <div>
+                            <div class="workspace-kicker">BULK MESSAGE INTAKE</div>
+                            <div class="fw-bold">Run In Bulk Simulator</div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="section-caption">Upload one CSV or JSONL file</div>
+                        <p class="small text-muted">Up to 500 records. Required field: <code>message_text</code>. Optional fields: <code>case_id</code>, <code>channel</code>, <code>recipient_count</code>, and <code>is_ai_drafted</code>. Expected evaluation labels are ignored.</p>
+                        <InputFile id="bulkMessageFile" class="form-control form-control-sm" accept=".csv,.jsonl" OnChange="HandleBulkFileSelected" disabled="@isBulkProcessing" />
+
+                        <div class="section-caption mt-4">Or load a bundled 500-message dataset</div>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline-primary" @onclick='() => LoadBundledDatasetAsync("golden_eval_dataset_500.csv")' disabled="@isBulkProcessing">Load bundled CSV</button>
+                            <button class="btn btn-outline-primary" @onclick='() => LoadBundledDatasetAsync("golden_eval_dataset_500.jsonl")' disabled="@isBulkProcessing">Load bundled JSONL</button>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(bulkInputError))
+                        {
+                            <div class="alert alert-danger mt-3" role="alert">@bulkInputError</div>
+                        }
+
+                        @if (bulkMessages.Count > 0)
+                        {
+                            <div class="alert alert-info mt-3 mb-0">
+                                <strong>@bulkMessages.Count messages ready</strong><br />
+                                <span class="small">Source: @bulkSourceName</span>
+                            </div>
+                        }
+
+                        <button class="btn btn-primary submit-button w-100 fw-semibold mt-3" disabled="@(isBulkProcessing || bulkMessages.Count == 0)" @onclick="RunBulkSupervisionAsync">
+                            @(isBulkProcessing ? "Processing messages..." : "Run 6-Agent Supervision") <span aria-hidden="true">&rarr;</span>
+                        </button>
+                        @if (isBulkProcessing)
+                        {
+                            <button class="btn btn-outline-danger w-100 mt-2" @onclick="CancelBulkSupervision">Cancel after current message</button>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card workspace-card trace-card border-0 shadow-sm h-100">
+                    <div class="card-header workspace-header bg-white">
+                        <span class="workspace-icon trace-icon" aria-hidden="true">&#10022;</span>
+                        <div>
+                            <div class="workspace-kicker">SEQUENTIAL ORCHESTRATION</div>
+                            <div class="fw-bold">Per-Message 6-Agent Results</div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <p class="mb-2">@bulkStatus</p>
+                        @if (bulkMessages.Count > 0)
+                        {
+                            <progress class="bulk-progress w-100 mb-3" max="@bulkMessages.Count" value="@bulkProcessedCount" aria-label="Bulk messages processed"></progress>
+                            <div class="small text-muted mb-3">@bulkProcessedCount of @bulkMessages.Count messages processed &bull; @bulkResults.Count(result => result.Result is not null) succeeded &bull; @bulkResults.Count(result => result.Error is not null) failed</div>
+                        }
+                        @if (bulkResults.Count == 0 && !isBulkProcessing)
+                        {
+                            <div class="trace-empty text-center text-muted py-5">
+                                <div class="trace-empty-icon" aria-hidden="true">&#10022;</div>
+                                <div class="empty-title">Your bulk run starts here</div>
+                                Upload a CSV/JSONL file or load one of the bundled datasets to begin.
+                            </div>
+                        }
+                        else if (bulkResults.Count > 0)
+                        {
+                            <div class="bulk-result-list table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr><th>Case</th><th>FINRA 2210</th><th>Disposition / Error</th><th>Latency</th><th>Trace</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var outcome in bulkResults)
+                                        {
+                                            <tr>
+                                                <td><span class="badge bg-dark">@outcome.CaseId</span><div class="small text-muted">@outcome.MessageId</div></td>
+                                                <td>@(outcome.Result?.RuleClassification ?? "—")</td>
+                                                <td>
+                                                    @if (outcome.Result is not null)
+                                                    {
+                                                        <span>@outcome.Result.FinalDisposition</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-danger">Failed: @outcome.Error</span>
+                                                    }
+                                                </td>
+                                                <td>@(outcome.Result is null ? "—" : $"{outcome.Result.TotalLatencyMs} ms")</td>
+                                                <td>
+                                                    @if (outcome.Result is { } result)
+                                                    {
+                                                        <details>
+                                                            <summary>View agent trace</summary>
+                                                            <div class="small text-muted mt-2">Message: @result.MessageId &bull; Trace: @result.TraceId</div>
+                                                            @foreach (var step in result.AgentSteps)
+                                                            {
+                                                                <div class="trace-step border rounded p-2 bg-white mt-2">
+                                                                    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                                                                        <div><strong>@step.AgentName</strong> <span class="badge bg-info text-dark">@step.ModelUsed</span></div>
+                                                                        <span class="small text-muted">Conf: @step.ConfidenceScore.ToString("P0") | @step.LatencyMs ms | @step.StatusBadge</span>
+                                                                    </div>
+                                                                    <div class="small mt-1">@step.Rationale</div>
+                                                                    <div class="mt-1">
+                                                                        @foreach (var citation in step.RegulatoryCitations)
+                                                                        {
+                                                                            <span class="badge bg-secondary bg-opacity-10 text-secondary border me-1">@citation</span>
+                                                                        }
+                                                                    </div>
+                                                                </div>
+                                                            }
+                                                        </details>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span>—</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
     @if (activeTab == "principal")
     {
         <div class="card workspace-card queue-card border-0 shadow-sm">
@@ -369,13 +515,28 @@
 </div>
 
 @code {
+    private const long MaximumBulkUploadBytes = 10 * 1024 * 1024;
     private string activeTab = "advisor";
     private bool isProcessing = false;
+    private bool isBulkProcessing;
     private string principalNoteInput = string.Empty;
+    private string bulkSourceName = string.Empty;
+    private string bulkInputError = string.Empty;
+    private string bulkStatus = "Select a CSV or JSONL file, or load a bundled dataset.";
+    private int bulkProcessedCount;
+    private bool bulkCancellationRequested;
+    private List<BulkMessageInput> bulkMessages = new();
+    private List<BulkMessageOutcome> bulkResults = new();
     private AdvisorCommunicationEvent currentEvent = new();
     private SupervisionWorkflowResult? lastResult;
 
     protected override void OnInitialized() => LoadExecutiveHookPreset();
+
+    private sealed record BulkMessageOutcome(
+        string CaseId,
+        string MessageId,
+        SupervisionWorkflowResult? Result,
+        string? Error);
 
     private void LoadExecutiveHookPreset()
     {
@@ -446,6 +607,126 @@
             isProcessing = false;
         }
     }
+
+    private async Task HandleBulkFileSelected(InputFileChangeEventArgs args)
+    {
+        bulkInputError = string.Empty;
+        if (isBulkProcessing)
+        {
+            return;
+        }
+
+        IBrowserFile file = args.File;
+        try
+        {
+            await using var uploadStream = file.OpenReadStream(MaximumBulkUploadBytes);
+            await using var memoryStream = new MemoryStream();
+            await uploadStream.CopyToAsync(memoryStream);
+            memoryStream.Position = 0;
+            SetBulkMessages(ParseBulkFile(memoryStream, file.Name), file.Name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException or MalformedLineException)
+        {
+            ClearBulkMessages();
+            bulkInputError = ex.Message;
+            bulkStatus = "The selected file could not be loaded.";
+        }
+    }
+
+    private async Task LoadBundledDatasetAsync(string fileName)
+    {
+        bulkInputError = string.Empty;
+        if (isBulkProcessing)
+        {
+            return;
+        }
+
+        try
+        {
+            string path = Path.Combine(HostEnvironment.ContentRootPath, "Dataset", fileName);
+            await using var stream = File.OpenRead(path);
+            SetBulkMessages(ParseBulkFile(stream, fileName), fileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or MalformedLineException)
+        {
+            ClearBulkMessages();
+            bulkInputError = ex.Message;
+            bulkStatus = "The bundled dataset could not be loaded.";
+        }
+    }
+
+    private static List<BulkMessageInput> ParseBulkFile(Stream stream, string fileName) =>
+        Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".csv" => BulkMessageFileParser.ParseCsv(stream),
+            ".jsonl" => BulkMessageFileParser.ParseJsonLines(stream),
+            _ => throw new InvalidDataException("Choose a .csv or .jsonl file.")
+        };
+
+    private void SetBulkMessages(List<BulkMessageInput> messages, string sourceName)
+    {
+        bulkMessages = messages;
+        bulkResults.Clear();
+        bulkProcessedCount = 0;
+        bulkSourceName = sourceName;
+        bulkStatus = "Ready to process the loaded messages sequentially.";
+    }
+
+    private void ClearBulkMessages()
+    {
+        bulkMessages.Clear();
+        bulkResults.Clear();
+        bulkProcessedCount = 0;
+        bulkSourceName = string.Empty;
+    }
+
+    private async Task RunBulkSupervisionAsync()
+    {
+        if (isBulkProcessing || bulkMessages.Count == 0)
+        {
+            return;
+        }
+
+        bulkResults.Clear();
+        bulkProcessedCount = 0;
+        bulkCancellationRequested = false;
+        isBulkProcessing = true;
+        bulkStatus = "Running the six-agent pipeline sequentially.";
+
+        try
+        {
+            foreach (BulkMessageInput input in bulkMessages)
+            {
+                if (bulkCancellationRequested)
+                {
+                    break;
+                }
+
+                try
+                {
+                    SupervisionWorkflowResult result = await Orchestrator.ProcessCommunicationAsync(input.Communication);
+                    bulkResults.Add(new BulkMessageOutcome(input.CaseId, input.Communication.MessageId, result, null));
+                }
+                catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException or System.Net.Http.HttpRequestException or JsonException or InvalidOperationException or TimeoutException or OperationCanceledException or FormatException or ArgumentException)
+                {
+                    bulkResults.Add(new BulkMessageOutcome(input.CaseId, input.Communication.MessageId, null, ex.Message));
+                }
+
+                bulkProcessedCount = bulkResults.Count;
+                await InvokeAsync(StateHasChanged);
+            }
+
+            bulkStatus = bulkCancellationRequested
+                ? "Bulk processing cancelled after the current message."
+                : $"Bulk processing finished: {bulkResults.Count(result => result.Result is not null)} succeeded, {bulkResults.Count(result => result.Error is not null)} failed.";
+        }
+        finally
+        {
+            isBulkProcessing = false;
+        }
+    }
+
+    private void CancelBulkSupervision() => bulkCancellationRequested = true;
 
     private void ResolveItem(PrincipalReviewItem item, string action)
     {

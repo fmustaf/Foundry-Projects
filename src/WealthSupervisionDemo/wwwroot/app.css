@@ -141,7 +141,7 @@ body {
     padding: 11px 17px;
     border-radius: 11px;
     color: #3a4b64 !important;
-    font-size: .84rem;
+    font-size: calc(.85rem + 2pt);
     font-weight: 650;
     text-align: left;
     transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease;
@@ -193,6 +193,9 @@ body {
     font-size: 2rem;
 }
 .trace-step { padding: 14px !important; border-color: #e2e8f2 !important; border-radius: 11px !important; }
+.bulk-progress { height: 12px; accent-color: var(--blue); }
+.bulk-result-list { max-height: 72vh; border: 1px solid var(--line); border-radius: 10px; }
+.bulk-result-list th { position: sticky; top: 0; z-index: 1; }
 
 /* Workspace panels */
 .dashboard .workspace-card {
@@ -226,7 +229,7 @@ body {
 .vault-icon { color: #8b5a13; border-color: #f5e5c4; background: linear-gradient(145deg, #fffaf0, #fff0d4); }
 .workspace-kicker, .section-caption {
     color: #677b9a;
-    font-size: .67rem;
+    font-size: .85rem;
     font-weight: 800;
     letter-spacing: .12em;
     text-transform: uppercase;
@@ -565,7 +568,7 @@ body {
     padding: 11px 16px;
     border: 1px solid transparent !important;
     border-radius: 11px;
-    font-size: .78rem;
+    font-size: calc(.85rem + 2pt);
     line-height: 1.35;
 }
 .dashboard-nav .nav-link:not(.active) {

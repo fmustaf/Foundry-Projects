@@ -98,6 +98,7 @@ This solution deliberately combines three enterprise orchestration primitives vi
   * Two model deployments inside your Foundry project named **`gpt-4.1`** and **`gpt-4.1-mini`**.
   * Azure CLI authenticated (`az login`) with the **Azure AI Developer** role assigned to your user or Managed Identity (required for `DefaultAzureCredential`).
   * *Note:* No Azure connectivity is required to run in **Offline Demo Mode**, which is enabled by default.
+* **Bulk Simulator:** Tab 4 accepts one CSV or JSONL file at a time (up to 500 records) or loads either bundled dataset from `Dataset/`. The required field is `message_text`; optional fields are `case_id`, `channel`, `recipient_count`, and `is_ai_drafted`. Expected evaluation-label fields are ignored.
 
 ---
 
@@ -208,6 +209,9 @@ This application is engineered to be **100% immune to conference Wi-Fi failures*
 * **Offline Demo Mode (`UseMockMode: true` or Header Switch OFF):** Executes deterministic, regex-and-heuristic simulation of all 6 agents with realistic latency metrics, confidence scores, DLP blocking, Fail-Closed escalation, and SEC 17a-4 JSON audit trails.
 * **Live Foundry with Entra ID / Managed Identity (Recommended Production Pattern):** Leave `"ApiKey": ""` empty, ensure you have run `az login` locally (or assigned a Managed Identity in Azure App Service / Container Apps), set `"ProjectEndpoint"`, and flip the top-right header switch to **LIVE MICROSOFT FOUNDRY**. `SupervisionOrchestratorService` authenticates automatically using `new DefaultAzureCredential()`.
 * **Live Foundry with API Key:** Populate `"ApiKey"` in `appsettings.json` (or via `dotnet user-secrets set "Foundry:ApiKey" "<key>"`) and toggle the header switch to **LIVE MICROSOFT FOUNDRY**.
+
+### Bulk Simulator (Tab 4)
+Load either bundled 500-message dataset or upload a single `.csv` or `.jsonl` file with up to 500 records. Messages run sequentially through the same six-agent orchestration used by the single-message simulator. Progress and per-message dispositions are shown, with expandable agent traces; records that fail are reported individually. CSV files must have a header row. JSONL files must contain one JSON object per line. Both formats require `message_text`; `case_id`, `channel`, `recipient_count`, and `is_ai_drafted` are optional. Expected evaluation labels are ignored. Missing channel, recipient count, and AI-drafted fields default to `Outlook`, `1`, and `true`.
 
 ### Strict Firm WSP Toggle
 The top header also includes a **Strict WSP Mode** switch (`RequirePreSendPrincipalApprovalForAll`):

@@ -1,0 +1,10 @@
+Entra Demo
+Display Name: EntraWebAppDemo
+ redirect URI: https://localhost:5001/signin-oidc
+
+Application ID also the client ID: e6e83e27-0b08-4527-8cde-d56568025ac2
+Object ID: 01f54715-33dd-4e3b-92be-9e59e4ab9c39
+Directory (Tenant ID): ba2e7fc9-5ec9-4e6e-bc9a-bf99958be8cc
+
+
+https://copilot.cloud.microsoft/chat/conversation/8d542b95-8374-45db-ad48-1f44afd57192?fromcode=cmm5ebxx9am&redirfrom=mcmToCcm

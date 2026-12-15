@@ -1,0 +1,16 @@
+@{
+    ViewData["Title"] = "Home";
+}
+<div class="hero">
+    <h1>Microsoft Entra ID Authentication Demo</h1>
+    <p>A minimal ASP.NET Core MVC application showing OpenID Connect sign-in with Microsoft Entra ID.</p>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <p class="success">Authenticated as <strong>@User.Identity.Name</strong>.</p>
+        <p><a class="button" asp-action="Claims">View Entra claims</a></p>
+    }
+    else
+    {
+        <p><a class="button" asp-area="MicrosoftIdentity" asp-controller="Account" asp-action="SignIn">Sign in with Microsoft</a></p>
+    }
+</div>
