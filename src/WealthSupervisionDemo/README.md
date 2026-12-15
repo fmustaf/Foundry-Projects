@@ -1,7 +1,13 @@
 # Agentic Supervision for Wealth Management Communications
 **Microsoft Foundry • .NET Agent Framework • Blazor Server Command Center**
 
+> **Demo only:** The principal queue and audit vault are in-memory collections. Their contents can disappear when the app restarts or scales, and the demo does not configure immutable WORM storage or Purview eDiscovery holds. Do not use real client information or rely on this demo for regulatory compliance.
+
 > **Core Compliance Invariant:** **Zero Agent Approval Authority** — AI agents classify, score regulatory risk, enforce Data Loss Prevention (DLP), route drafts, and compile immutable records, while **Registered Principals retain 100% of approval authority** in accordance with FINRA Rules 2210 and 3110, FINRA Regulatory Notice 24-09, and SEC Rule 17a-4.
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Ffmustaf%2FFoundry-Projects%2Fmain%2Fsrc%2FWealthSupervisionDemo%2Finfra%2Fazuredeploy.json)
+
+[Azure deployment instructions](#deploy-the-demo-to-azure)
 
 ---
 
@@ -28,7 +34,7 @@ This reference implementation replaces 3% keyword sampling with **100% event-dri
 | **FINRA Rule 2210** | Communications with the Public (*Correspondence* $\le 25$ retail vs. *Retail* $> 25$ retail vs. *Institutional*). Requires fair, balanced content and pre-use Principal approval for retail outreach. | **Agent 2** classifies rule category; **Agent 3** checks promissory language and risk disclosures; **Agent 5** hard-locks Retail drafts until a Registered Principal approves in Teams. |
 | **FINRA Rule 3110** | Internal Supervision & Written Supervisory Procedures (WSPs). Requires active surveillance of correspondence and detection of unapproved off-channel messaging. | **Agent 4** detects WhatsApp/SMS/personal email migration hints; clean 1-to-1 correspondence routes to a **Post-Use Principal Surveillance Log** (never agent-approved). |
 | **FINRA Regulatory Notice 24-09** | Generative AI & Large Language Models. Confirms securities rules are technology-neutral and require governance, provenance tracking, and explainability for AI-generated content. | **Agent 2** flags M365 Copilot / Copilot Studio AI provenance; **Agent 1** enforces a `< 85%` confidence Fail-Closed gate and logs full model rationales. |
-| **SEC Rule 17a-4** | Books & Records Preservation. Requires 3-to-6+ year retention in non-rewriteable, non-erasable (WORM) or audit-trailed storage including prompts and responses. | **Agent 6** captures the original user prompt, AI draft, 6-agent reasoning chain, and Principal sign-off into a WORM vault with Purview eDiscovery holds on **100% of paths**. |
+| **SEC Rule 17a-4** | Books & Records Preservation. Requires 3-to-6+ year retention in non-rewriteable, non-erasable (WORM) or audit-trailed storage including prompts and responses. | **Agent 6** models audit capture in an in-memory demo vault; durable retention, WORM controls, and Purview holds are not implemented. |
 
 ---
 
@@ -74,7 +80,7 @@ flowchart LR
 This solution deliberately combines three enterprise orchestration primitives via the **Microsoft Agent Framework (`Microsoft.Agents.AI.Workflows`)**:
 1. **Supervisor Intake & Policy Gate (Agent 1):** Performs synchronous identity verification (**Entra Agent ID**) and **Purview Data Loss Prevention (DLP)** checks before spending specialist inference tokens, then aggregates sub-agent verdicts at fan-in.
 2. **Concurrent Fan-Out / Fan-In (Agents 2, 3, and 4):** Executes classification, content standards review, and off-channel detection simultaneously via `AgentWorkflowBuilder.BuildConcurrent(...)`, reducing end-to-end latency by ~60% compared to sequential chaining.
-3. **Deterministic Conditional Human-in-the-Loop (HITL) Gate (Agent 5) + Mandatory Archiver (Agent 6):** Hard-locks Retail and flagged communications in pending state until a **Registered Principal** acts in Microsoft Teams, while **Agent 6** guarantees 100% SEC 17a-4 WORM capture across every branch (including DLP-blocked attempts).
+3. **Deterministic Conditional Human-in-the-Loop (HITL) Gate (Agent 5) + Demo Archiver (Agent 6):** Models principal review and records capture, including DLP-blocked attempts. The demo vault is in memory and does not provide SEC 17a-4 WORM storage.
 
 ### Agent Roster & Model Tiering
 
@@ -85,14 +91,39 @@ This solution deliberately combines three enterprise orchestration primitives vi
 | **Agent 3: Content Standards Reviewer** | **L2** | `gpt-4.1` | Evaluates drafts for promissory return claims, exaggerated projections, or missing risk disclosures while suppressing benign conversational false positives (e.g., *"I guarantee I'll send the PDF"*). |
 | **Agent 4: Off-Channel Sentinel** | **L2** | `gpt-4.1-mini` | Detects linguistic cues attempting to migrate client conversations to WhatsApp, personal SMS, Signal, Telegram, or personal email under FINRA Rule 3110. |
 | **Agent 5: Pre-Approval Router** | **L3** | `gpt-4.1-mini` | Holds Retail and flagged drafts in pending state and generates a concise 3-bullet Microsoft Teams Adaptive Card brief for a Registered Principal to **Approve, Edit & Approve, or Reject**. |
-| **Agent 6: Records Keeper** | **L4** | `gpt-4.1-mini` | Commits the complete immutable SEC Rule 17a-4(b)(4) WORM audit bundle (prompt, draft, 6-agent rationales, trace ID, and Principal sign-off) with Purview eDiscovery holds. |
+| **Agent 6: Records Keeper** | **L4** | `gpt-4.1-mini` | Models an audit bundle in the in-memory demo vault; it does not implement immutable storage or Purview eDiscovery holds. |
 
 ---
 
 ## 4. Prerequisites & Local Environment Setup
 
-* **.NET SDK:** [.NET 9.0 or .NET 10.0 SDK](https://dotnet.microsoft.com/download) installed locally.
-* **IDE:** Visual Studio 2022 (v17.12+) or Visual Studio Code with the C# Dev Kit extension.
+### Deploy the demo to Azure
+
+The **Deploy to Azure** button above opens the Azure Portal deployment form. The template creates a Windows App Service web app and a new App Service plan (or uses an existing Windows plan), Application Insights and a Log Analytics workspace, a Foundry resource and project, and `gpt-4.1` and `gpt-4.1-mini` model deployments. It configures the web app's managed identity with the Foundry User role and its project endpoint. App Service is configured to fetch the public Git repository and build and deploy `WealthSupervisionDemo.csproj` from source; this does not use or change the existing GitHub Actions workflow.
+
+**Prerequisites**
+
+* An Azure subscription and permission to create the requested resources and deployments. Assigning the Foundry User role to the web app requires `Microsoft.Authorization/roleAssignments/write` at the Foundry resource scope (for example, an appropriately scoped Owner or Role Based Access Control Administrator in addition to resource-creation permissions). If using an existing plan, the deployer also needs permission to use it.
+* A region and subscription with Foundry, both model versions, deployment SKU, and quota available. Model deployments can fail if quota or capacity is unavailable; request quota or select an eligible region/SKU. The template defaults to model version `2025-04-14`, `GlobalStandard`, and capacity `1` for each model.
+* A publicly accessible source repository and branch containing this app. The default is this repository's `main` branch; to deploy a public fork, enter its Git HTTPS URL and branch in the form. Private source repositories need a separate authenticated deployment mechanism and are not supported by this button.
+* Permission under subscription policies to create the requested resources, plus any required resource-provider registrations. App Service, monitoring, and model inference can incur Azure charges; the default App Service plan is paid. Remove resources when no longer needed.
+
+**Steps**
+
+1. Click **Deploy to Azure** and sign in to Azure. No GitHub Actions app registration or publish profile is required for this Portal-based deployment.
+2. Select your subscription and resource group, and enter a region that supports the two model deployments. Enter a globally unique web app name and Foundry resource name, and choose names for the plan, project, and Application Insights. Names are prefilled where possible. Foundry resource names must be lowercase letters, numbers, and hyphens.
+3. To use an existing plan instead of creating one, supply its full resource ID in `existingAppServicePlanResourceId`. It must be a Windows plan in the selected region and subscription and support Always On. Otherwise leave the field empty and choose a new plan SKU.
+4. Check the source repository and branch, review the costs and parameters, and select **Review + create**, then **Create**. Review the deployment output and the App Service **Deployment Center** logs for the source build and deployment status. If the source build has not started, use **Sync** in Deployment Center; investigate any build errors there. The Azure resource deployment succeeding alone does not establish that the app build or live Foundry calls succeeded.
+5. Open the App Service URL. It starts in **Offline Demo Mode**. To use live Foundry, switch the header to **LIVE MICROSOFT FOUNDRY** after both models and the managed identity role assignment are ready. The template deploys models under the exact names currently used by the app. Run a synthetic test message to verify live access; role assignments can take time to propagate.
+
+> **Security and data:** This demo does not configure user authentication for the public web app. Anyone who can reach it can interact with it, switch modes, and potentially incur model charges. Restrict access before exposing it, and use synthetic data only. Monitoring may also collect application telemetry.
+
+The button references the ARM JSON template in this repository's `main` branch. Changes to `infra/main.bicep` must be compiled into `infra/azuredeploy.json` and both files pushed before Portal users can use the updated template. Forks can supply their own public source repository URL in the form; the button itself still loads the template from the original repository. Later pushes are not automatically redeployed by this manual source integration; use Deployment Center to sync or configure a separate deployment workflow.
+
+### Local prerequisites
+
+* **.NET SDK:** [.NET 10.0 SDK](https://dotnet.microsoft.com/download) installed locally.
+* **IDE:** Visual Studio 2026 or Visual Studio Code with the C# Dev Kit extension.
 * **Azure Subscription (Optional for Live Mode):**
   * A **Microsoft Foundry** project (`https://<resource>.services.ai.azure.com/api/projects/<project>`).
   * Two model deployments inside your Foundry project named **`gpt-4.1`** and **`gpt-4.1-mini`**.
@@ -208,7 +239,7 @@ This application is engineered to be **100% immune to conference Wi-Fi failures*
 ### Authentication Modes
 * **Offline Demo Mode (`UseMockMode: true` or Header Switch OFF):** Executes deterministic, regex-and-heuristic simulation of all 6 agents with realistic latency metrics, confidence scores, DLP blocking, Fail-Closed escalation, and SEC 17a-4 JSON audit trails.
 * **Live Foundry with Entra ID / Managed Identity (Recommended Production Pattern):** Leave `"ApiKey": ""` empty, ensure you have run `az login` locally (or assigned a Managed Identity in Azure App Service / Container Apps), set `"ProjectEndpoint"`, and flip the top-right header switch to **LIVE MICROSOFT FOUNDRY**. `SupervisionOrchestratorService` authenticates automatically using `new DefaultAzureCredential()`.
-* **Live Foundry with API Key:** Populate `"ApiKey"` in `appsettings.json` (or via `dotnet user-secrets set "Foundry:ApiKey" "<key>"`) and toggle the header switch to **LIVE MICROSOFT FOUNDRY**.
+* **API keys are not supported:** Leave `Foundry:ApiKey` empty; this application uses Microsoft Entra ID authentication for live Foundry access.
 
 ### Bulk Simulator (Tab 4)
 Load either bundled 500-message dataset or upload a single `.csv` or `.jsonl` file with up to 500 records. Messages run sequentially through the same six-agent orchestration used by the single-message simulator. Progress and per-message dispositions are shown, with expandable agent traces; records that fail are reported individually. CSV files must have a header row. JSONL files must contain one JSON object per line. Both formats require `message_text`; `case_id`, `channel`, `recipient_count`, and `is_ai_drafted` are optional. Expected evaluation labels are ignored. Missing channel, recipient count, and AI-drafted fields default to `Outlook`, `1`, and `true`.
