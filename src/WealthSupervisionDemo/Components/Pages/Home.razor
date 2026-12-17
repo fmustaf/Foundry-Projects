@@ -7,6 +7,7 @@
 @using WealthSupervisionDemo.Models
 @using WealthSupervisionDemo.Services
 @inject SupervisionOrchestratorService Orchestrator
+@inject FoundryAgentSetupService AgentSetup
 @inject IWebHostEnvironment HostEnvironment
 
 <PageTitle>Agentic Supervision Command Center — FINRA / SEC 17a-4</PageTitle>
@@ -36,21 +37,29 @@
                 </label>
             </div>
 
-            <div class="form-check form-switch bg-secondary bg-opacity-25 px-3 py-2 rounded">
-                <input class="form-check-input" type="checkbox" id="modeToggle"
-                       checked="@(!Orchestrator.IsMockMode)"
-                       @onchange="@(e => Orchestrator.IsMockMode = !(bool)(e.Value ?? false))" />
-                <label class="form-check-label fw-semibold" for="modeToggle">
-                    @if (Orchestrator.IsMockMode)
-                    {
-                        <span class="badge bg-warning text-dark">OFFLINE DEMO MODE (Wi-Fi Safe)</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-success">LIVE MICROSOFT FOUNDRY</span>
-                    }
-                </label>
-            </div>
+            <fieldset @key="modeRenderKey" class="bg-secondary bg-opacity-25 px-3 py-2 rounded" disabled="@(isProcessing || isBulkProcessing || isSettingUpAgents)">
+                <legend class="small fw-semibold mb-1">Execution mode</legend>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="executionMode" id="modeOffline" checked="@(selectedMode == SupervisionMode.Offline)" @onchange="@(() => SelectModeAsync(SupervisionMode.Offline))" />
+                    <label class="form-check-label" for="modeOffline">OFFLINE DEMO MODE (Wi-Fi Safe)</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="executionMode" id="modeFoundry" checked="@(selectedMode == SupervisionMode.LiveFoundry)" @onchange="@(() => SelectModeAsync(SupervisionMode.LiveFoundry))" />
+                    <label class="form-check-label" for="modeFoundry">LIVE MICROSOFT FOUNDRY</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="executionMode" id="modeAgents" checked="@(selectedMode == SupervisionMode.FoundryAgents)" @onchange="@(() => SelectModeAsync(SupervisionMode.FoundryAgents))" />
+                    <label class="form-check-label" for="modeAgents">LIVE AGENTS ON FOUNDRY</label>
+                </div>
+            </fieldset>
+            @if (isSettingUpAgents)
+            {
+                <div class="small" role="status">Checking Foundry agents; creating missing agents...</div>
+            }
+            @if (!string.IsNullOrEmpty(modeError))
+            {
+                <div class="alert alert-danger mb-0" role="alert">@modeError</div>
+            }
         </div>
     </header>
 
@@ -185,9 +194,13 @@
                             <textarea id="draftContent" class="form-control form-control-sm" rows="4" @bind="currentEvent.DraftContent"></textarea>
                         </div>
 
-                        <button class="btn btn-primary submit-button w-100 fw-semibold" disabled="@isProcessing" @onclick="RunSupervisionAsync">
+                        <button class="btn btn-primary submit-button w-100 fw-semibold" disabled="@(isProcessing || isBulkProcessing || isSettingUpAgents)" @onclick="RunSupervisionAsync">
                             @(isProcessing ? "Running 6-Agent Supervision Graph..." : "Send / Submit to Supervision Pipeline") <span aria-hidden="true">&rarr;</span>
                         </button>
+                        @if (!string.IsNullOrEmpty(processingError))
+                        {
+                            <div class="alert alert-danger mt-3" role="alert">@processingError</div>
+                        }
                     </div>
                 </div>
             </div>
@@ -305,7 +318,7 @@
                             </div>
                         }
 
-                        <button class="btn btn-primary submit-button w-100 fw-semibold mt-3" disabled="@(isBulkProcessing || bulkMessages.Count == 0)" @onclick="RunBulkSupervisionAsync">
+                        <button class="btn btn-primary submit-button w-100 fw-semibold mt-3" disabled="@(isProcessing || isBulkProcessing || isSettingUpAgents || bulkMessages.Count == 0)" @onclick="RunBulkSupervisionAsync">
                             @(isBulkProcessing ? "Processing messages..." : "Run 6-Agent Supervision") <span aria-hidden="true">&rarr;</span>
                         </button>
                         @if (isBulkProcessing)
@@ -520,6 +533,12 @@
     private string activeTab = "advisor";
     private bool isProcessing = false;
     private bool isBulkProcessing;
+    private bool isSettingUpAgents;
+    private int modeRenderKey;
+    private SupervisionMode selectedMode;
+    private SupervisionAgents? promptAgents;
+    private string modeError = string.Empty;
+    private string processingError = string.Empty;
     private string principalNoteInput = string.Empty;
     private string bulkSourceName = string.Empty;
     private string bulkInputError = string.Empty;
@@ -531,13 +550,41 @@
     private AdvisorCommunicationEvent currentEvent = new();
     private SupervisionWorkflowResult? lastResult;
 
-    protected override void OnInitialized() => LoadExecutiveHookPreset();
+    protected override void OnInitialized()
+    {
+        selectedMode = Orchestrator.DefaultMode;
+        LoadExecutiveHookPreset();
+    }
 
     private sealed record BulkMessageOutcome(
         string CaseId,
         string MessageId,
         SupervisionWorkflowResult? Result,
         string? Error);
+
+    private async Task SelectModeAsync(SupervisionMode mode)
+    {
+        modeError = string.Empty;
+        modeRenderKey++;
+        if (mode == SupervisionMode.FoundryAgents)
+        {
+            isSettingUpAgents = true;
+            try
+            {
+                promptAgents = await AgentSetup.EnsurePromptAgentsAsync();
+            }
+            catch (Exception ex) when (ex is System.ClientModel.ClientResultException or Azure.Identity.CredentialUnavailableException or Azure.Identity.AuthenticationFailedException or HttpRequestException or InvalidOperationException or TimeoutException)
+            {
+                modeError = $"Foundry agent setup failed: {ex.Message}";
+                return;
+            }
+            finally
+            {
+                isSettingUpAgents = false;
+            }
+        }
+        selectedMode = mode;
+    }
 
     private void LoadExecutiveHookPreset()
     {
@@ -599,9 +646,15 @@
     private async Task RunSupervisionAsync()
     {
         isProcessing = true;
+        processingError = string.Empty;
+        lastResult = null;
         try
         {
-            lastResult = await Orchestrator.ProcessCommunicationAsync(currentEvent);
+            lastResult = await Orchestrator.ProcessCommunicationAsync(currentEvent, selectedMode, promptAgents);
+        }
+        catch (Exception ex) when (ex is System.ClientModel.ClientResultException or Azure.RequestFailedException or Azure.Identity.CredentialUnavailableException or Azure.Identity.AuthenticationFailedException or HttpRequestException or JsonException or InvalidOperationException or TimeoutException or FormatException or ArgumentException)
+        {
+            processingError = $"Supervision failed: {ex.Message}";
         }
         finally
         {
@@ -705,10 +758,10 @@
 
                 try
                 {
-                    SupervisionWorkflowResult result = await Orchestrator.ProcessCommunicationAsync(input.Communication);
+                    SupervisionWorkflowResult result = await Orchestrator.ProcessCommunicationAsync(input.Communication, selectedMode, promptAgents);
                     bulkResults.Add(new BulkMessageOutcome(input.CaseId, input.Communication.MessageId, result, null));
                 }
-                catch (Exception ex) when (ex is Azure.RequestFailedException or Azure.Identity.AuthenticationFailedException or System.Net.Http.HttpRequestException or JsonException or InvalidOperationException or TimeoutException or OperationCanceledException or FormatException or ArgumentException)
+                catch (Exception ex) when (ex is System.ClientModel.ClientResultException or Azure.RequestFailedException or Azure.Identity.CredentialUnavailableException or Azure.Identity.AuthenticationFailedException or System.Net.Http.HttpRequestException or JsonException or InvalidOperationException or TimeoutException or OperationCanceledException or FormatException or ArgumentException)
                 {
                     bulkResults.Add(new BulkMessageOutcome(input.CaseId, input.Communication.MessageId, null, ex.Message));
                 }

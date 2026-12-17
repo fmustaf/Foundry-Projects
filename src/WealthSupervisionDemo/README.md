@@ -120,9 +120,9 @@ The **Deploy to Azure** button above opens the Azure Portal deployment form. The
 2. Select your subscription and resource group, and enter a region that supports the two model deployments. Enter a globally unique web app name and Foundry resource name, and choose names for the plan, project, and Application Insights. Names are prefilled where possible. Foundry resource names must be lowercase letters, numbers, and hyphens.
 3. To use an existing plan instead of creating one, supply its full resource ID in `existingAppServicePlanResourceId`. It must be a Windows plan in the selected region and subscription and support Always On. Otherwise leave the field empty and choose a new plan SKU.
 4. Check the source repository and branch, review the costs and parameters, and select **Review + create**, then **Create**. Review the deployment output and the App Service **Deployment Center** logs for the source build and deployment status. If the source build has not started, use **Sync** in Deployment Center; investigate any build errors there. The Azure resource deployment succeeding alone does not establish that the app build or live Foundry calls succeeded.
-5. Open the App Service URL. It starts in **Offline Demo Mode**. To use live Foundry, switch the header to **LIVE MICROSOFT FOUNDRY** after both models and the managed identity role assignment are ready. The template deploys models under the exact names currently used by the app. Run a synthetic test message to verify live access; role assignments can take time to propagate.
+5. Open the App Service URL. It starts in **Offline Demo Mode**. Select **LIVE MICROSOFT FOUNDRY** for direct model calls or **LIVE AGENTS ON FOUNDRY** for named prompt agents after both models and the managed identity role assignment are ready. Run a synthetic test message to verify live access; role assignments can take time to propagate.
 
-> **Security and data:** This demo does not configure user authentication for the public web app. Anyone who can reach it can interact with it, switch modes, and potentially incur model charges. Restrict access before exposing it, and use synthetic data only. Monitoring may also collect application telemetry.
+> **Security and data:** This demo does not configure user authentication for the public web app. Anyone who can reach it can interact with it, switch modes, trigger creation of missing Foundry agents using the app identity, and potentially incur model charges. Restrict access before exposing it, and use synthetic data only. Monitoring may also collect application telemetry.
 
 The button references the ARM JSON template in this repository's `main` branch. Changes to `infra/main.bicep` must be compiled into `infra/azuredeploy.json` and both files pushed before Portal users can use the updated template. Forks can supply their own public source repository URL in the form; the button itself still loads the template from the original repository. Later pushes are not automatically redeployed by this manual source integration; use Deployment Center to sync or configure a separate deployment workflow.
 
@@ -132,8 +132,8 @@ The button references the ARM JSON template in this repository's `main` branch. 
 * **IDE:** Visual Studio 2026 or Visual Studio Code with the C# Dev Kit extension.
 * **Azure Subscription (Optional for Live Mode):**
   * A **Microsoft Foundry** project (`https://<resource>.services.ai.azure.com/api/projects/<project>`).
-  * Two model deployments inside your Foundry project named **`gpt-4.1`** and **`gpt-4.1-mini`**.
-  * Azure CLI authenticated (`az login`) with the **Azure AI Developer** role assigned to your user or Managed Identity (required for `DefaultAzureCredential`).
+  * Two model deployments in the project, named **`gpt-4.1`** and **`gpt-4.1-mini`** by default. Override `Foundry:ReasoningDeployment` and `Foundry:FastDeployment` if your deployments use different names.
+  * Azure CLI authenticated (`az login`) or an appropriately authorized managed identity (used by `DefaultAzureCredential`). Named-agent setup requires permission to read and create prompt agents in the project, such as the **Foundry User** role.
   * *Note:* No Azure connectivity is required to run in **Offline Demo Mode**, which is enabled by default.
 * **Bulk Simulator:** Tab 4 accepts one CSV or JSONL file at a time (up to 500 records) or loads either bundled dataset from `Dataset/`. The required field is `message_text`; optional fields are `case_id`, `channel`, `recipient_count`, and `is_ai_drafted`. Expected evaluation-label fields are ignored.
 
@@ -242,10 +242,16 @@ This application is engineered to be **100% immune to conference Wi-Fi failures*
 }
 ```
 
-### Authentication Modes
-* **Offline Demo Mode (`UseMockMode: true` or Header Switch OFF):** Executes deterministic, regex-and-heuristic simulation of all 6 agents with realistic latency metrics, confidence scores, DLP blocking, Fail-Closed escalation, and SEC 17a-4 JSON audit trails.
-* **Live Foundry with Entra ID / Managed Identity (Recommended Production Pattern):** Leave `"ApiKey": ""` empty, ensure you have run `az login` locally (or assigned a Managed Identity in Azure App Service / Container Apps), set `"ProjectEndpoint"`, and flip the top-right header switch to **LIVE MICROSOFT FOUNDRY**. `SupervisionOrchestratorService` authenticates automatically using `new DefaultAzureCredential()`.
-* **API keys are not supported:** Leave `Foundry:ApiKey` empty; this application uses Microsoft Entra ID authentication for live Foundry access.
+### Execution modes
+Select exactly one mode in the header; the selection applies to both the individual and bulk simulators. `UseMockMode` chooses the initial mode (`true` for offline, `false` for direct Foundry model calls).
+
+* **OFFLINE DEMO MODE (Wi-Fi Safe):** Executes the deterministic simulation without contacting Azure.
+* **LIVE MICROSOFT FOUNDRY:** Sends requests to Foundry model deployments using agent instructions defined in the application. This does not create named Foundry agents.
+* **LIVE AGENTS ON FOUNDRY:** On selection, a separate setup check looks for `GovernanceSentinelAgent`, `CommunicationClassifier`, `ContentStandardsReviewer`, `OffChannelSentinel`, `PreApprovalRouter`, and `RecordsKeeper` in the configured project. It creates only missing prompt agents, then uses the existing Foundry-managed definitions. The .NET app still orchestrates the workflow. The selection waits for setup to succeed; a failure is displayed and the previous mode remains selected. Existing agent instructions and model assignments are not updated; review them in Foundry before use. Setup is serialized within one app instance; avoid simultaneous first-time setup from multiple app instances against the same project.
+
+For either live mode, set the project endpoint, leave `Foundry:ApiKey` empty, and sign in with `az login` locally or use an authorized managed identity. API-key authentication is not supported. The named-agent mode creates project resources when selected and can incur model usage costs when messages run. Role assignments may take time to propagate.
+
+The demo does not implement Purview holds or durable WORM storage; an agent response claiming archival does not establish that it occurred.
 
 ### Bulk Simulator (Tab 4)
 Load either bundled 500-message dataset or upload a single `.csv` or `.jsonl` file with up to 500 records. Messages run sequentially through the same six-agent orchestration used by the single-message simulator. Progress and per-message dispositions are shown, with expandable agent traces; records that fail are reported individually. CSV files must have a header row. JSONL files must contain one JSON object per line. Both formats require `message_text`; `case_id`, `channel`, `recipient_count`, and `is_ai_drafted` are optional. Expected evaluation labels are ignored. Missing channel, recipient count, and AI-drafted fields default to `Outlook`, `1`, and `true`.

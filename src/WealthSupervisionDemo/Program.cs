@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddSingleton<FoundryAgentSetupService>();
 builder.Services.AddSingleton<SupervisionOrchestratorService>();
 
 var app = builder.Build();

@@ -19,9 +19,9 @@ namespace WealthSupervisionDemo.Services;
 
 public class SupervisionOrchestratorService
 {
-    private readonly IConfiguration _config;
+    private readonly FoundryAgentSetupService _agentSetup;
 
-    public bool IsMockMode { get; set; }
+    public SupervisionMode DefaultMode { get; }
     public bool RequirePreSendPrincipalApprovalForAll { get; set; } = false;
 
     public List<PrincipalReviewItem> PrincipalQueue { get; } = new();
@@ -32,22 +32,28 @@ public class SupervisionOrchestratorService
     public int HeldForPrincipalCount { get; private set; } = 89;
     public int BlockedDlpCount { get; private set; } = 13;
 
-    public SupervisionOrchestratorService(IConfiguration config)
+    public SupervisionOrchestratorService(IConfiguration config, FoundryAgentSetupService agentSetup)
     {
-        _config = config;
-        IsMockMode = _config.GetValue<bool>("Foundry:UseMockMode", true);
+        _agentSetup = agentSetup;
+        DefaultMode = config.GetValue<bool>("Foundry:UseMockMode", true) ? SupervisionMode.Offline : SupervisionMode.LiveFoundry;
     }
 
     public async Task<SupervisionWorkflowResult> ProcessCommunicationAsync(
         AdvisorCommunicationEvent evt,
+        SupervisionMode mode,
+        SupervisionAgents? promptAgents = null,
         CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
         string traceId = Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N")[..16];
 
-        SupervisionWorkflowResult result = IsMockMode
-            ? await ExecuteSimulatedPipelineAsync(evt, traceId, sw, ct)
-            : await ExecuteLiveFoundryPipelineAsync(evt, traceId, sw, ct);
+        SupervisionWorkflowResult result = mode switch
+        {
+            SupervisionMode.Offline => await ExecuteSimulatedPipelineAsync(evt, traceId, sw, ct),
+            SupervisionMode.LiveFoundry => await ExecuteLiveFoundryPipelineAsync(evt, traceId, sw, _agentSetup.CreateDirectAgents(), ct),
+            SupervisionMode.FoundryAgents => await ExecuteLiveFoundryPipelineAsync(evt, traceId, sw, promptAgents ?? throw new InvalidOperationException("Foundry agents have not been set up."), ct),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
 
         TotalMessagesProcessed++;
         if (result.FinalDisposition == "LOGGED_FOR_PRINCIPAL_SURVEILLANCE") SurveillanceLoggedCount++;
@@ -110,56 +116,15 @@ public class SupervisionOrchestratorService
         AdvisorCommunicationEvent evt,
         string traceId,
         Stopwatch sw,
+        SupervisionAgents agents,
         CancellationToken ct)
     {
-        string endpointStr = _config["Foundry:ProjectEndpoint"]
-            ?? throw new InvalidOperationException("Foundry:ProjectEndpoint is not configured.");
-        if (!string.IsNullOrWhiteSpace(_config["Foundry:ApiKey"]))
-        {
-            throw new InvalidOperationException(
-                "Foundry:ApiKey is not supported by Azure.AI.Projects 2.x. Configure Microsoft Entra ID authentication instead.");
-        }
-
-        var fastDeployment = _config["Foundry:FastDeployment"] ?? "gpt-4.1-mini";
-        var reasoningDeployment =_config["Foundry:ReasoningDeployment"] ?? "gpt-4.1";
-
-        AIProjectClient foundryClient = new(new Uri(endpointStr), new DefaultAzureCredential());
-
-        // AGENT 1: Supervision & Governance Sentinel (L4 Supervisor)
-        AIAgent governanceSentinel = foundryClient.AsAIAgent(
-            model: "gpt-4.1",
-            name: "GovernanceSentinelAgent",
-            instructions: "You are Agent 1: Supervision & Governance Sentinel (L4 Supervisor). Invariant: AI agents NEVER approve communications; Registered Principals hold 100% approval authority. Verify EntraAgentId if Channel is Copilot Studio, and check for unmasked account numbers or SSNs. If DLP violation or invalid identity is found, start response with 'DLP_BLOCK:'. Otherwise start with 'DLP_PASS:'.");
-
-        // AGENT 2: Communication Classifier (L4 Specialist)
-        AIAgent classifierAgent = foundryClient.AsAIAgent(
-            model: "gpt-4.1-mini",
-            name: "CommunicationClassifier",
-            instructions: "You are Agent 2: Communication Classifier (L4). Classify under FINRA Rule 2210: 'Retail' if RetailRecipientCount > 25 or Channel contains 'Copilot Studio', 'Institutional' if IsInstitutionalOnly is true, 'Correspondence' if RetailRecipientCount <= 25. Flag AI provenance if HasCopilotProvenance is true. Respond ONLY with JSON: {\"Category\":\"Retail|Correspondence|Institutional\",\"Confidence\":0.98,\"Rationale\":\"...\"}");
-
-        // AGENT 3: Content Standards Reviewer (L2 Specialist)
-        AIAgent contentReviewer = foundryClient.AsAIAgent(
-            model: "gpt-4.1",
-            name: "ContentStandardsReviewer",
-            instructions: "You are Agent 3: Content Standards Reviewer (L2). Evaluate DraftContent under FINRA Rule 2210 and Regulatory Notice 24-09 for promissory claims ('guaranteed', 'risk-free', '12% return'), exaggerated projections, or missing risk disclosures. Ignore benign scheduling phrases ('I guarantee I will send the PDF tomorrow'). Respond ONLY with JSON: {\"Violation\":true|false,\"Confidence\":0.96,\"Rationale\":\"...\"}");
-
-        // AGENT 4: Off-Channel Sentinel (L2 Specialist)
-        AIAgent offChannelSentinel = foundryClient.AsAIAgent(
-            model: "gpt-4.1-mini",
-            name: "OffChannelSentinel",
-            instructions: "You are Agent 4: Off-Channel Sentinel (L2). Inspect DraftContent under FINRA Rule 3110 for attempts to move business discussions to unapproved channels (WhatsApp, text my cell, Signal, Telegram, personal email). Respond ONLY with JSON: {\"OffChannelFlag\":true|false,\"Confidence\":0.97,\"Rationale\":\"...\"}");
-
-        // AGENT 5: Pre-Approval Router (L3 HITL Gate)
-        AIAgent preApprovalRouter = foundryClient.AsAIAgent(
-            model: "gpt-4.1-mini",
-            name: "PreApprovalRouter",
-            instructions: "You are Agent 5: Pre-Approval Router (L3). Produce a 3-bullet Microsoft Teams Adaptive Card brief for a Registered Principal covering Rule Classification & AI Provenance, Risk Triggers & Quoted Evidence, and Recommended Principal Action (Approve / Edit / Reject).");
-
-        // AGENT 6: Records Keeper (L4 Compliance Archiver)
-        AIAgent recordsKeeper = foundryClient.AsAIAgent(
-            model: "gpt-4.1-mini",
-            name: "RecordsKeeper",
-            instructions: "You are Agent 6: Records Keeper (L4). Confirm SEC Rule 17a-4(b)(4) WORM archival and Purview eDiscovery Premium hold for the prompt, draft, agent verdicts, and disposition.");
+        AIAgent governanceSentinel = agents.Governance;
+        AIAgent classifierAgent = agents.Classifier;
+        AIAgent contentReviewer = agents.ContentReviewer;
+        AIAgent offChannelSentinel = agents.OffChannel;
+        AIAgent preApprovalRouter = agents.PreApproval;
+        AIAgent recordsKeeper = agents.RecordsKeeper;
 
         var steps = new List<AgentExecutionStep>();
         string payloadJson = JsonSerializer.Serialize(evt);
@@ -172,7 +137,7 @@ public class SupervisionOrchestratorService
 
         bool dlpBlocked = intakeRes.Text.StartsWith("DLP_BLOCK", StringComparison.OrdinalIgnoreCase);
         steps.Add(new AgentExecutionStep(
-            "1A. Governance Sentinel (Intake)", "L4 Supervisor", "gpt-4.1",
+            "1A. Governance Sentinel (Intake)", "L4 Supervisor", agents.ReasoningModelLabel,
             stepSw.ElapsedMilliseconds, 0.99, dlpBlocked ? "BLOCKED" : "PASS",
             intakeRes.Text, new List<string> { "Purview DLP", "Entra Agent ID" }));
 
@@ -181,7 +146,7 @@ public class SupervisionOrchestratorService
             var archRes = await recordsKeeper.RunAsync(
                 $"Archive DLP Block Trace {traceId}: {payloadJson}", session: null, cancellationToken: ct);
             steps.Add(new AgentExecutionStep(
-                "6. Records Keeper", "L4 Archiver", "gpt-4.1-mini",
+                "6. Records Keeper", "L4 Archiver", agents.FastModelLabel,
                 140, 1.00, "ARCHIVED", archRes.Text, new List<string> { "SEC Rule 17a-4" }));
 
             sw.Stop();
@@ -220,18 +185,18 @@ public class SupervisionOrchestratorService
         bool lowConfidenceFailClosed = minSpecialistConfidence < 0.85;
 
         steps.Add(new AgentExecutionStep(
-            "2. Communication Classifier", "L4 Specialist (Concurrent)", "gpt-4.1-mini",
+            "2. Communication Classifier", "L4 Specialist (Concurrent)", agents.FastModelLabel,
             stepSw.ElapsedMilliseconds, 0.96, ruleCategory == "Retail" ? "FLAGGED" : "PASS",
             $"FINRA 2210 Category: {ruleCategory} | AI-Drafted Provenance: {evt.HasCopilotProvenance}.",
             new List<string> { "FINRA Rule 2210", "Notice 24-09" }));
 
         steps.Add(new AgentExecutionStep(
-            "3. Content Standards Reviewer", "L2 Specialist (Concurrent)", "gpt-4.1",
+            "3. Content Standards Reviewer", "L2 Specialist (Concurrent)", agents.ReasoningModelLabel,
             stepSw.ElapsedMilliseconds, 0.94, contentViolation ? "FLAGGED" : "PASS",
             rawFindings, new List<string> { "FINRA Rule 2210(d)", "Notice 24-09" }));
 
         steps.Add(new AgentExecutionStep(
-            "4. Off-Channel Sentinel", "L2 Specialist (Concurrent)", "gpt-4.1-mini",
+            "4. Off-Channel Sentinel", "L2 Specialist (Concurrent)", agents.FastModelLabel,
             stepSw.ElapsedMilliseconds, 0.95, offChannelFlag ? "FLAGGED" : "PASS",
             offChannelFlag ? "Off-channel messaging solicitation detected." : "No unapproved channel migration detected.",
             new List<string> { "FINRA Rule 3110" }));
@@ -267,7 +232,7 @@ public class SupervisionOrchestratorService
             stepSw.Stop();
 
             steps.Add(new AgentExecutionStep(
-                "5. Pre-Approval Router", "L3 HITL Gate", "gpt-4.1-mini",
+                "5. Pre-Approval Router", "L3 HITL Gate", agents.FastModelLabel,
                 stepSw.ElapsedMilliseconds, 0.98, "FLAGGED",
                 routerRes.Text, new List<string> { "FINRA Rule 2210(b)", "FINRA Rule 3110" }));
 
@@ -288,7 +253,7 @@ public class SupervisionOrchestratorService
         stepSw.Stop();
 
         steps.Add(new AgentExecutionStep(
-            "6. Records Keeper", "L4 Archiver", "gpt-4.1-mini",
+            "6. Records Keeper", "L4 Archiver", agents.FastModelLabel,
             stepSw.ElapsedMilliseconds, 1.00, "ARCHIVED",
             wormRes.Text, new List<string> { "SEC Rule 17a-4(b)(4)", "Purview eDiscovery" }));
 
