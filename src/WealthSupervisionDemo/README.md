@@ -253,7 +253,7 @@ The top header also includes a **Strict WSP Mode** switch (`RequirePreSendPrinci
 
 ## 7. Panel Presentation Demo Walkthrough
 
-Follow this four-step sequence during your live Capstone panel demonstration:
+Follow this four-step sequence in order to grasp the core concepts of the demonstration and how they address the supervision and compliance requirements:
 
 1. **Scenario 1 — The 90-Second Executive Hook (`Executive Hook: Promissory + WhatsApp`):**
    * Click Preset **1** in Tab 1 (450 retail recipients, Copilot-drafted, promising *"guaranteed 12% return"* and *"Text me on WhatsApp"*).
