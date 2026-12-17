@@ -141,82 +141,70 @@ The button references the ARM JSON template in this repository's `main` branch. 
 
 ## 5. Step-by-Step Blazor Application Setup
 
-### Step 1: Scaffold the Blazor Web App Project
-Open a terminal in your workspace directory and run the following commands:
+### Step 1: Open the Existing Project
+Clone or download this repository, then open `src/WealthSupervisionDemo/WealthSupervisionDemo.slnx` in Visual Studio, or navigate to `src/WealthSupervisionDemo` in a terminal. The project already contains the application code; you do not need to scaffold a new Blazor app.
+
+### Step 2: Restore NuGet Packages
+From the project directory, restore the package versions specified in `WealthSupervisionDemo.csproj`:
 
 ```bash
-dotnet new blazor -n WealthSupervisionDemo --interactivity Server
-cd WealthSupervisionDemo
+dotnet restore
 ```
 
-### Step 2: Install Microsoft Foundry & Agent Framework NuGet Packages
-Add the Azure AI Foundry SDK, Azure Identity library, and Microsoft Agent Framework packages:
+The project references `Azure.AI.Projects`, `Azure.Identity`, `Microsoft.Agents.AI.Foundry`, `Microsoft.Agents.AI.Workflows`, and `OpenTelemetry.Api`. `Azure.AI.Projects` provides the agent administration client used for named-agent setup.
 
-```bash
-dotnet add package Azure.AI.Projects
-dotnet add package Azure.Identity
-dotnet add package Microsoft.Agents.AI.Foundry --prerelease
-dotnet add package Microsoft.Agents.AI.Workflows --prerelease
-```
-
-### Step 3: Create the Project Folder Structure
-Organize your solution so domain contracts, multi-agent orchestration logic, and Blazor UI components remain cleanly decoupled:
+### Step 3: Review the Project Files
 
 ```text
 WealthSupervisionDemo/
 ├── appsettings.json
 ├── Program.cs
+├── WealthSupervisionDemo.csproj
+├── Dataset/
 ├── Models/
 │   └── SupervisionModels.cs
 ├── Services/
+│   ├── BulkMessageFileParser.cs
+│   ├── FoundryAgentSetupService.cs
 │   └── SupervisionOrchestratorService.cs
-└── Components/
-    └── Pages/
-        └── Home.razor
+├── Components/
+│   ├── App.razor
+│   ├── Routes.razor
+│   ├── _Imports.razor
+│   ├── Layout/
+│   └── Pages/
+│       └── Home.razor
+└── wwwroot/
+    └── app.css
 ```
 
-### Step 4: Add Code Files & Register the Orchestrator Service
-1. Create `Models/SupervisionModels.cs` containing `AdvisorCommunicationEvent`, `AgentExecutionStep`, `PrincipalReviewItem`, `Sec17a4AuditRecord`, and `SupervisionWorkflowResult`.
-2. Create `Services/SupervisionOrchestratorService.cs` containing the 6-agent orchestration pipeline (`ExecuteLiveFoundryPipelineAsync` and `ExecuteSimulatedPipelineAsync`).
-3. Replace `Components/Pages/Home.razor` with the 3-tab Supervision Command Center UI.
-4. Register `SupervisionOrchestratorService` as a singleton in `Program.cs` so the **Principal Teams Queue** and **SEC 17a-4 WORM Vault** persist across tabs during your live session:
+`FoundryAgentSetupService` defines the agent instructions and model assignments, checks for named Foundry agents, and creates missing ones. `SupervisionOrchestratorService` coordinates the simulated and live pipelines. `Home.razor` provides the three execution modes and four simulator views; `BulkMessageFileParser` and `Dataset` support bulk input.
+
+### Step 4: Configure Services and Foundry Access
+Both services are already registered in `Program.cs`:
 
 ```csharp
-using WealthSupervisionDemo.Components;
-using WealthSupervisionDemo.Services;
-
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
-
-// Persist Principal HITL Queue and SEC 17a-4 WORM Vault across Blazor interactive sessions
+builder.Services.AddSingleton<FoundryAgentSetupService>();
 builder.Services.AddSingleton<SupervisionOrchestratorService>();
-
-var app = builder.Build();
-
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    app.UseHsts();
-}
-
-app.UseHttpsRedirection();
-app.UseStaticFiles();
-app.UseAntiforgery();
-
-app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
-
-app.Run();
 ```
 
+The singleton orchestrator keeps the principal queue and demo audit records in memory while the app process is running; they are not durable storage. For either live mode, configure the Foundry project endpoint and model deployment names, and authenticate as described in [Section 6](#6-configuring-live-microsoft-foundry-vs-offline-demo-mode). Named-agent setup also requires permission to read and create agents in the project. Offline mode does not require Azure connectivity.
+
 ### Step 5: Build and Run Locally
+In Visual Studio, run the project, or use these commands from the project directory:
+
 ```bash
 dotnet build
 dotnet run
 ```
-Navigate to the local HTTPS URL displayed in your terminal (for example, `https://localhost:7142`).
+
+Open the local URL displayed in the terminal. Select one execution mode in the header:
+
+1. **OFFLINE DEMO MODE (Wi-Fi Safe):** Run the local simulation.
+2. **LIVE MICROSOFT FOUNDRY:** Use the Foundry model deployments with application-defined instructions.
+3. **LIVE AGENTS ON FOUNDRY:** When selected, the app checks the configured project and creates missing named agents before processing messages. Existing agents are reused without updating their instructions or models. Wait for setup to finish, then submit a synthetic message and review the agents in the Foundry portal. If setup fails, the app displays an error and retains the previous mode.
+
+The selected mode applies to both the individual and bulk simulators. See [Section 6](#6-configuring-live-microsoft-foundry-vs-offline-demo-mode) for configuration and execution-mode details.
 
 ---
 
