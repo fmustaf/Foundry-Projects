@@ -1,5 +1,5 @@
 # Agentic Supervision for Wealth Management Communications
-**Microsoft Foundry • .NET Agent Framework • Blazor Server Command Center**
+**Microsoft Foundry • .NET Agent Framework • Blazor Server Implementation**
 
 ### Author: Faisal Mustafa
 
