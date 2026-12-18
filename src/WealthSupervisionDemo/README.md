@@ -43,6 +43,95 @@ This reference implementation replaces 3% keyword sampling with **100% event-dri
 | **SEC Rule 17a-4** | Books & Records Preservation. Requires 3-to-6+ year retention in non-rewriteable, non-erasable (WORM) or audit-trailed storage including prompts and responses. | **Agent 6** models audit capture in an in-memory demo vault; durable retention, WORM controls, and Purview holds are not implemented. |
 
 ---
+## Context on main issues & ROI
+
+- US broker-dealer and RIA with **7,500 advisors**.
+- Advisors already use Microsoft 365 Copilot for client emails, meeting recaps and market commentary. A client-facing Copilot Studio agent is ready to pilot.
+- Supervision is still legacy keyword sampling of only **3%** of communications, which leaves a **97% blind spot**.
+- Proposed solution: governed multi-agent orchestration on Microsoft Foundry and the .NET Agent Framework.
+  - Coverage goes from 3% to **100%**.
+  - Audit trails are immutable (SEC 17a-4).
+  - Registered Principals keep **100% of approval authority**.
+- Three questions an examiner will ask:
+  1. Who checked it?
+  2. Who approved the exact version?
+  3. What will we show an examiner?
+- Regulatory frame: FINRA 2210 and 3110, Notice 24-09, SEC 17a-4.
+
+## Key Problems
+
+### 1. The advisor view: Maya, 1 of 7,500 advisors
+- Advisors work at AI speed, but supervision sees only 3%. The other 97% get zero automated review.
+- Compliance cannot tell which drafts Copilot wrote.
+- It also cannot tell whether mandatory risk disclosures were omitted or whether a retail communication was approved before it was sent.
+- The client-facing Copilot Studio pilot is blocked.
+- FINRA Notice 24-09: examiners now ask how GenAI is supervised.
+- Five control questions the firm must answer:
+  1. What is it? (audience and rule type)
+  2. Is it sound? (claims and disclosures)
+  3. Who must decide? (qualified principal)
+  4. Did it leave? (controlled release)
+  5. Can we prove it? (books and records)
+
+### 2. The Principal view: David, Registered Supervisory Principal
+- **Noise:** more than 90% of keyword hits are false alarms. For example, "I guarantee I'll send the tax PDF tomorrow" triggers an alert. The result is hours of manual triage and minimal risk reduction.
+- **Missed risk, FINRA 2210:** AI-drafted notes can include promissory or unbalanced claims. Retail outreach (>25 recipients) needs pre-use Principal approval.
+- **Missed risk, off-channel and 17a-4:**
+  - "Text me on WhatsApp" evades keyword lists.
+  - Prompts and AI output are not captured in WORM storage.
+  - Peers have paid nine-figure fines.
+
+### 3. The regulatory view: every rule becomes a system control
+The obligation does not disappear when AI drafts the communication.
+
+| Rule | Topic | System control |
+|---|---|---|
+| FINRA 2210 | Communications with the public | Classify correspondence vs. retail (>25). Check for fair and balanced claims. Hard-block retail until a Principal approves. |
+| FINRA 3110 | Supervision & off-channel | Apply WSPs to 100% of traffic. Detect WhatsApp/SMS migration. Route items to Principal queues. |
+| Notice 24-09 | GenAI & LLM governance | Capture Copilot provenance. Audit AI reasoning rationale. Govern models under Rule 3110. |
+| SEC 17a-4 | Books, records & WORM | Store prompts, drafts, rationales and decisions in immutable WORM (6-yr / 3-yr). Support eDiscovery legal holds. |
+
+- Pilot policy: every retail item needs Principal pre-approval, even where an exception may exist.
+- WSP = Written Supervisory Procedures.
+
+### 4. The executive standoff: Elena (CCO) vs. Head of Wealth Management
+- **The CCO (sponsor) needs:**
+  - 100% review coverage
+  - Zero unapproved retail outreach
+  - Examiner-ready 17a-4 lineage
+- **The Head of Wealth Management needs:**
+  - To launch the client-facing Copilot Studio agent
+  - +15% advisor capacity
+  - No drag on advisor workflow
+- **Business stakes:**
+  - $38M/yr is spent on current surveillance.
+  - A 9-figure cost of inaction is the risk, given peer fines for recordkeeping failures.
+  - $12M/yr of Principal value can be reclaimed from false positives.
+  - Advisor capacity rises by +15%.
+- **Non-negotiable invariant:** AI agents classify, score and route. Registered Principals keep 100% of approval authority.
+
+## ROI and Concrete Figures
+
+| Step | Figure | Basis |
+|---|---|---|
+| 1. Volume | **75M messages/year** | 7,500 advisors × 40/day × 250 days |
+| 2. Cost | **~$307.5K total AI cost/year** | 75M messages × $0.0041 each |
+| 3. Benefit | **$12M Principal capacity saved** | False positives cut 70%+ |
+| Return | **39x** | $12M ÷ $307.5K = 39.02x |
+
+- Every $1 spent returns about **$39** in Principal capacity.
+- **Net annual savings: $11.69M**, before counting the +15% advisor capacity lift.
+- Coverage goes from 3% sampled to **100% captured and assessed**.
+- False positives fall by more than 70%, from a baseline of 90%+ false alarms.
+- Current surveillance spend is $38M/yr.
+
+## Headline Takeaways
+1. Supervision covers 3% of communications while advisors use AI at scale, a 97% blind spot.
+2. Principals waste capacity on 90%+ false alarms and miss real FINRA 2210, 3110 and 17a-4 risks.
+3. Every regulatory obligation maps to a deterministic system control.
+4. About $307.5K/yr of AI unlocks $12M/yr, a 39x return, with Principals keeping 100% approval authority.
+
+---
 
 ## 2. End-to-End Solution Architecture
 
